@@ -7,6 +7,7 @@ import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import PostCard from '@/components/PostCard'
 import Pagination from '@/components/Pagination'
+import GridSkeleton from '@/components/GridSkeleton'
 import { fetchPosts, fetchCategories, fetchKeywords, BlogPost, PaginationMeta } from '@/lib/api'
 
 export default function BlogListingPage() {
@@ -22,12 +23,14 @@ export default function BlogListingPage() {
   const [activeKeyword, setActiveKeyword] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [searchInput, setSearchInput] = useState('')
+  const [featuredOnly, setFeaturedOnly] = useState(false)
 
   // Initialize from URL params
   useEffect(() => {
     const cat = searchParams?.get('category') || ''
     const kw = searchParams?.get('keyword') || ''
     const q = searchParams?.get('search') || ''
+    setFeaturedOnly(searchParams?.get('featured') === 'true')
     setActiveCategory(cat)
     setActiveKeyword(kw)
     setSearchQuery(q)
@@ -47,11 +50,12 @@ export default function BlogListingPage() {
       category: activeCategory,
       keyword: activeKeyword,
       search: searchQuery,
+      featured: featuredOnly,
     })
     setPosts(data.posts)
     setPagination(data.pagination)
     setLoading(false)
-  }, [page, activeCategory, activeKeyword, searchQuery])
+  }, [page, activeCategory, activeKeyword, searchQuery, featuredOnly])
 
   useEffect(() => {
     loadPosts()
@@ -68,180 +72,139 @@ export default function BlogListingPage() {
     setActiveKeyword('')
     setSearchQuery('')
     setSearchInput('')
+    setFeaturedOnly(false)
     setPage(1)
   }
 
-  const hasFilters = activeCategory || activeKeyword || searchQuery
+  const hasFilters = activeCategory || activeKeyword || searchQuery || featuredOnly
+
+  const chip = (active: boolean) =>
+    `px-4 py-2 rounded-full text-sm font-medium border transition-colors ${
+      active ? 'bg-ink text-white border-ink' : 'bg-white text-ink/70 border-line hover:border-ink hover:text-ink'
+    }`
 
   return (
-    <main className="relative bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 min-h-screen">
-      <div className="fixed inset-0 gradient-mesh pointer-events-none opacity-60" />
-      <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute top-10 left-10 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[120px] animate-float" />
-        <div className="absolute bottom-20 right-10 w-[600px] h-[600px] bg-primary-light/10 rounded-full blur-[120px] animate-float" style={{ animationDelay: '3s' }} />
-      </div>
-
+    <main className="min-h-screen bg-white">
       <Navbar />
 
       {/* Header */}
-      <section className="relative pt-32 pb-8 px-6">
-        <div className="container mx-auto max-w-7xl relative z-10">
+      <section className="pt-32 md:pt-40 pb-10 px-6 lg:px-10">
+        <div className="max-w-7xl mx-auto">
           <motion.div
-            initial={{ opacity: 0, y: 30 }}
+            initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-center mb-10"
+            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8"
           >
-            <h1 className="text-4xl md:text-5xl font-display font-bold mb-4">
-              All <span className="text-gradient">Articles</span>
-            </h1>
-            <p className="text-lg text-slate-300 max-w-2xl mx-auto">
-              Explore our collection of articles on beauty, wellness, services, and entrepreneurship.
-            </p>
-          </motion.div>
-
-          {/* Search */}
-          <motion.form
-            onSubmit={handleSearch}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="max-w-xl mx-auto mb-8"
-          >
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Search articles..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                className="w-full bg-slate-800/50 border border-slate-700 rounded-full px-6 py-4 text-white placeholder-slate-400 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
-              />
-              <button type="submit" className="absolute right-2 top-1/2 -translate-y-1/2 bg-primary/20 hover:bg-primary/30 rounded-full p-2.5 transition-colors">
-                <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </button>
+            <div className="max-w-2xl">
+              <p className="eyebrow">All articles</p>
+              <h1 className="mt-4 font-display text-[clamp(2.4rem,5vw,4rem)] leading-[1.05] tracking-tightest text-ink">
+                Read, learn, <span className="serif-italic text-primary">glow.</span>
+              </h1>
+              <p className="mt-4 text-lg text-ink/60">
+                Every guide and story on beauty, wellness and growing a beauty business.
+              </p>
             </div>
-          </motion.form>
+
+            <form onSubmit={handleSearch} className="w-full lg:w-[380px]" role="search">
+              <label htmlFor="search" className="sr-only">Search articles</label>
+              <div className="relative">
+                <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-ink/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-5.2-5.2m2.2-5.3a7.5 7.5 0 11-15 0 7.5 7.5 0 0115 0z" />
+                </svg>
+                <input
+                  id="search"
+                  type="search"
+                  placeholder="Search articles"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  className="field !rounded-full pl-11 pr-24"
+                />
+                <button type="submit" className="absolute right-1.5 top-1/2 -translate-y-1/2 btn-pill btn-primary text-sm px-4 py-2">
+                  Search
+                </button>
+              </div>
+            </form>
+          </motion.div>
 
           {/* Categories */}
           {categories.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.2 }}
-              className="flex flex-wrap gap-2 justify-center mb-6"
-            >
-              <button
-                onClick={() => { setActiveCategory(''); setPage(1) }}
-                className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                  !activeCategory
-                    ? 'bg-primary text-white'
-                    : 'bg-slate-800/50 text-slate-300 hover:bg-slate-700/50'
-                }`}
-              >
-                All
+            <div className="mt-10 pt-8 border-t border-line flex flex-wrap gap-2">
+              <button onClick={() => { setActiveCategory(''); setPage(1) }} className={chip(!activeCategory)}>
+                All topics
               </button>
               {categories.map((cat) => (
                 <button
                   key={cat}
                   onClick={() => { setActiveCategory(activeCategory === cat ? '' : cat); setPage(1) }}
-                  className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                    activeCategory === cat
-                      ? 'bg-primary text-white'
-                      : 'bg-slate-800/50 text-slate-300 hover:bg-slate-700/50'
-                  }`}
+                  className={chip(activeCategory === cat)}
                 >
                   {cat}
                 </button>
               ))}
-            </motion.div>
+            </div>
           )}
 
           {/* Keywords */}
           {keywords.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.25 }}
-              className="flex flex-wrap gap-2 justify-center mb-8"
-            >
-              {keywords.slice(0, 20).map((kw) => (
+            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
+              {keywords.slice(0, 16).map((kw) => (
                 <button
                   key={kw}
-                  onClick={() => {
-                    setActiveKeyword(activeKeyword === kw ? '' : kw)
-                    setPage(1)
-                  }}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition-all border ${
-                    activeKeyword === kw
-                      ? 'border-primary text-primary bg-primary/10'
-                      : 'border-slate-700 text-slate-400 hover:border-slate-500'
-                  }`}
+                  onClick={() => { setActiveKeyword(activeKeyword === kw ? '' : kw); setPage(1) }}
+                  className={`text-xs transition-colors ${activeKeyword === kw ? 'text-primary font-semibold' : 'text-ink/50 hover:text-ink'}`}
                 >
                   #{kw}
                 </button>
               ))}
-            </motion.div>
+            </div>
           )}
 
           {/* Active filters */}
           {hasFilters && (
-            <div className="flex items-center justify-center gap-2 mb-6">
-              <span className="text-sm text-slate-400">Filters:</span>
+            <div className="mt-6 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-ink/50">Showing:</span>
+              {featuredOnly && (
+                <FilterTag label="Featured" onClear={() => { setFeaturedOnly(false); setPage(1) }} />
+              )}
               {activeCategory && (
-                <span className="inline-flex items-center gap-1 text-xs bg-primary/10 text-primary px-3 py-1 rounded-full">
-                  {activeCategory}
-                  <button onClick={() => { setActiveCategory(''); setPage(1) }} className="hover:text-white">&times;</button>
-                </span>
+                <FilterTag label={activeCategory} onClear={() => { setActiveCategory(''); setPage(1) }} />
               )}
               {activeKeyword && (
-                <span className="inline-flex items-center gap-1 text-xs bg-primary/10 text-primary px-3 py-1 rounded-full">
-                  #{activeKeyword}
-                  <button onClick={() => { setActiveKeyword(''); setPage(1) }} className="hover:text-white">&times;</button>
-                </span>
+                <FilterTag label={`#${activeKeyword}`} onClear={() => { setActiveKeyword(''); setPage(1) }} />
               )}
               {searchQuery && (
-                <span className="inline-flex items-center gap-1 text-xs bg-primary/10 text-primary px-3 py-1 rounded-full">
-                  &ldquo;{searchQuery}&rdquo;
-                  <button onClick={() => { setSearchQuery(''); setSearchInput(''); setPage(1) }} className="hover:text-white">&times;</button>
-                </span>
+                <FilterTag label={`“${searchQuery}”`} onClear={() => { setSearchQuery(''); setSearchInput(''); setPage(1) }} />
               )}
-              <button onClick={clearFilters} className="text-xs text-slate-500 hover:text-primary ml-2">
-                Clear all
-              </button>
+              <button onClick={clearFilters} className="text-ink/50 hover:text-primary ml-1 ulink">Clear all</button>
             </div>
           )}
         </div>
       </section>
 
-      {/* Posts Grid */}
-      <section className="relative pb-20 px-6">
-        <div className="container mx-auto max-w-7xl relative z-10">
+      {/* Posts */}
+      <section className="pb-24 px-6 lg:px-10">
+        <div className="max-w-7xl mx-auto">
           {loading ? (
-            <div className="flex justify-center py-20">
-              <div className="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
-            </div>
+            <GridSkeleton />
           ) : posts.length === 0 ? (
-            <div className="text-center py-20">
-              <svg className="w-16 h-16 text-slate-700 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" />
-              </svg>
-              <h3 className="text-xl font-bold mb-2">No articles found</h3>
-              <p className="text-slate-400 mb-6">Try adjusting your search or filters.</p>
+            <div className="text-center py-24 border-t border-line">
+              <p className="font-display text-2xl text-ink">No articles found</p>
+              <p className="mt-2 text-ink/60">Try a different search or topic.</p>
               {hasFilters && (
-                <button onClick={clearFilters} className="text-primary hover:underline font-medium">
-                  Clear all filters
+                <button onClick={clearFilters} className="mt-6 btn-pill btn-ghost text-sm px-5 py-2.5">
+                  Clear filters
                 </button>
               )}
             </div>
           ) : (
             <>
               {pagination && (
-                <p className="text-sm text-slate-500 mb-6">
-                  Showing {posts.length} of {pagination.totalItems} articles
+                <p className="text-sm text-ink/50 mb-8">
+                  {pagination.totalItems} {pagination.totalItems === 1 ? 'article' : 'articles'}
                 </p>
               )}
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-14">
                 {posts.map((post, index) => (
                   <PostCard key={post._id} post={post} index={index} />
                 ))}
@@ -263,5 +226,14 @@ export default function BlogListingPage() {
 
       <Footer />
     </main>
+  )
+}
+
+function FilterTag({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 bg-canvas-sand text-ink px-3 py-1 rounded-full">
+      {label}
+      <button onClick={onClear} aria-label={`Remove ${label}`} className="text-ink/50 hover:text-ink">×</button>
+    </span>
   )
 }

@@ -5,227 +5,226 @@ import { motion } from 'framer-motion'
 import Link from 'next/link'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
-import PostCard from '@/components/PostCard'
+import PostCard, { CoverImage, AuthorLine } from '@/components/PostCard'
 import { fetchPosts, fetchCategories, BlogPost } from '@/lib/api'
+import { formatDate, readingTime } from '@/lib/utils'
+
+const MAIN_SITE = process.env.NEXT_PUBLIC_MAIN_SITE_URL || 'https://lookreal.beauty'
+const ease = [0.22, 1, 0.36, 1] as const
 
 export default function HomePage() {
-  const [featuredPosts, setFeaturedPosts] = useState<BlogPost[]>([])
-  const [latestPosts, setLatestPosts] = useState<BlogPost[]>([])
+  const [featured, setFeatured] = useState<BlogPost[]>([])
+  const [latest, setLatest] = useState<BlogPost[]>([])
   const [categories, setCategories] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    async function load() {
-      const [featuredData, latestData, cats] = await Promise.all([
-        fetchPosts({ limit: 3, featured: true }),
-        fetchPosts({ limit: 6 }),
-        fetchCategories(),
-      ])
-      setFeaturedPosts(featuredData.posts)
-      setLatestPosts(latestData.posts)
-      setCategories(cats)
-      setLoading(false)
-    }
-    load()
+    Promise.all([fetchPosts({ limit: 3, featured: true }), fetchPosts({ limit: 12 }), fetchCategories()])
+      .then(([f, l, c]) => {
+        setFeatured(f.posts)
+        setLatest(l.posts)
+        setCategories(c)
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
   }, [])
 
-  return (
-    <main className="relative bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 min-h-screen">
-      {/* Background effects */}
-      <div className="fixed inset-0 gradient-mesh pointer-events-none opacity-60" />
-      <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute top-10 left-10 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[120px] animate-float" />
-        <div className="absolute bottom-20 right-10 w-[600px] h-[600px] bg-primary-light/10 rounded-full blur-[120px] animate-float" style={{ animationDelay: '3s' }} />
-      </div>
+  // One card per title (some articles were published twice), featured first.
+  // Stories with a cover photo lead the page; the rest follow in order.
+  const seen = new Set<string>()
+  const pool = [...featured, ...latest].filter((p) => {
+    const key = p.title.trim().toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  const withCover = pool.filter((p) => p.coverImage)
+  const top = [...withCover, ...pool.filter((p) => !p.coverImage)].slice(0, 3)
+  const lead = top[0]
+  const side = top.slice(1, 3)
+  const shownIds = new Set(top.map((p) => p._id))
+  const rest = pool.filter((p) => !shownIds.has(p._id)).slice(0, 6)
 
+  return (
+    <main className="min-h-screen bg-white">
       <Navbar />
 
-      {/* Hero Section */}
-      <section className="relative pt-32 pb-20 px-6">
-        <div className="container mx-auto max-w-7xl relative z-10">
+      {/* Masthead */}
+      <section className="pt-32 md:pt-40 pb-12 px-6 lg:px-10">
+        <div className="max-w-7xl mx-auto">
           <motion.div
-            initial={{ opacity: 0, y: 40 }}
+            initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="text-center max-w-3xl mx-auto"
+            transition={{ duration: 0.8, ease }}
+            className="max-w-3xl"
           >
-            <span className="inline-block text-primary text-sm font-semibold mb-4 bg-primary/10 px-4 py-1.5 rounded-full">
-              LookReal Blog
-            </span>
-            <h1 className="text-5xl md:text-7xl font-display font-bold mb-6 leading-tight">
-              Insights for the{' '}
-              <span className="text-gradient">Modern</span>{' '}
-              Lifestyle
+            <p className="eyebrow">The LookReal Blog</p>
+            <h1 className="mt-4 font-display text-[clamp(2.6rem,6vw,5rem)] leading-[1.02] tracking-tightest text-ink">
+              Beauty, wellness <span className="serif-italic text-primary">&amp;</span> the people behind them.
             </h1>
-            <p className="text-xl text-slate-300 mb-10 leading-relaxed">
-              Discover tips, stories, and expert advice on beauty, wellness, services,
-              and building your brand. Powered by the LookReal community.
+            <p className="mt-6 text-lg text-ink/60 max-w-xl leading-relaxed">
+              Practical guides, honest stories and business advice for clients and beauty professionals across Nigeria.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                <Link
-                  href="/blog"
-                  className="inline-block bg-gradient-to-r from-primary to-primary-light px-8 py-3.5 rounded-full font-semibold hover:shadow-lg hover:shadow-primary/50 transition-all"
-                >
-                  Browse Articles
-                </Link>
-              </motion.div>
-              <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-                <Link
-                  href="/blog?featured=true"
-                  className="inline-block bg-slate-800/50 border border-slate-700 px-8 py-3.5 rounded-full font-semibold hover:border-primary/50 transition-all"
-                >
-                  Featured Stories
-                </Link>
-              </motion.div>
-            </div>
           </motion.div>
         </div>
       </section>
 
-      {/* Categories Section */}
-      {categories.length > 0 && (
-        <section className="relative pb-16 px-6">
-          <div className="container mx-auto max-w-7xl relative z-10">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="text-center mb-8"
+      {loading && <HomeSkeleton />}
+
+      {/* Lead + side stories */}
+      {!loading && lead && (
+        <section className="px-6 lg:px-10 pb-20">
+          <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-10 lg:gap-12 border-t border-line pt-12">
+            <motion.article
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, ease, delay: 0.1 }}
+              className="group lg:col-span-8"
             >
-              <h2 className="text-2xl font-display font-bold mb-2">Explore Topics</h2>
-              <p className="text-slate-400">Find articles that match your interests</p>
-            </motion.div>
-            <div className="flex flex-wrap gap-3 justify-center">
-              {categories.map((cat, i) => (
-                <motion.div
-                  key={cat}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  whileInView={{ opacity: 1, scale: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.05 }}
+              <Link href={`/blog/${lead.slug}`} className="block">
+                <div className="aspect-[16/9] overflow-hidden rounded-3xl border border-line bg-canvas-soft">
+                  <CoverImage post={lead} />
+                </div>
+                <p className="eyebrow !text-primary mt-6">{lead.category}</p>
+                <h2 className="mt-3 font-display text-[clamp(1.8rem,3.2vw,2.75rem)] leading-[1.1] tracking-tight text-ink group-hover:text-primary transition-colors">
+                  {lead.title}
+                </h2>
+                <p className="mt-4 text-lg text-ink/60 leading-relaxed line-clamp-3 max-w-2xl">{lead.excerpt}</p>
+                <div className="mt-6 flex items-center gap-4 text-sm text-ink/50">
+                  <AuthorLine post={lead} size="md" />
+                  <span>·</span>
+                  <span>{formatDate(lead.publishedAt)}</span>
+                  <span className="hidden sm:inline">· {readingTime(lead.content || lead.excerpt)}</span>
+                </div>
+              </Link>
+            </motion.article>
+
+            <div className="lg:col-span-4 flex flex-col gap-10 lg:border-l lg:border-line lg:pl-12">
+              {side.map((p, i) => (
+                <motion.article
+                  key={p._id}
+                  initial={{ opacity: 0, y: 24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.8, ease, delay: 0.2 + i * 0.1 }}
+                  className="group"
                 >
-                  <Link
-                    href={`/blog?category=${encodeURIComponent(cat)}`}
-                    className="inline-block px-5 py-2.5 rounded-full text-sm font-medium bg-slate-800/50 border border-slate-700 hover:border-primary/50 hover:bg-primary/10 hover:text-primary transition-all"
-                  >
-                    {cat}
+                  <Link href={`/blog/${p.slug}`} className="block">
+                    <div className="aspect-[16/10] overflow-hidden rounded-2xl border border-line bg-canvas-soft">
+                      <CoverImage post={p} />
+                    </div>
+                    <p className="eyebrow !text-primary mt-4">{p.category}</p>
+                    <h3 className="mt-2 font-display text-xl leading-snug tracking-tight text-ink line-clamp-3 group-hover:text-primary transition-colors">
+                      {p.title}
+                    </h3>
+                    <p className="mt-3 text-xs text-ink/50">
+                      {formatDate(p.publishedAt)} · {readingTime(p.content || p.excerpt)}
+                    </p>
                   </Link>
-                </motion.div>
+                </motion.article>
               ))}
             </div>
           </div>
         </section>
       )}
 
-      {/* Featured Posts */}
-      {!loading && featuredPosts.length > 0 && (
-        <section className="relative py-16 px-6">
-          <div className="container mx-auto max-w-7xl relative z-10">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="flex items-center justify-between mb-10"
-            >
-              <div>
-                <h2 className="text-3xl font-display font-bold">Featured Stories</h2>
-                <p className="text-slate-400 mt-1">Handpicked articles from our editors</p>
-              </div>
-              <Link
-                href="/blog?featured=true"
-                className="hidden md:inline-block text-primary hover:underline font-medium text-sm"
-              >
-                View all featured &rarr;
-              </Link>
-            </motion.div>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {featuredPosts.map((post, i) => (
-                <PostCard key={post._id} post={post} index={i} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Latest Posts */}
-      {!loading && latestPosts.length > 0 && (
-        <section className="relative py-16 px-6">
-          <div className="container mx-auto max-w-7xl relative z-10">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="flex items-center justify-between mb-10"
-            >
-              <div>
-                <h2 className="text-3xl font-display font-bold">Latest Articles</h2>
-                <p className="text-slate-400 mt-1">Fresh content from the community</p>
-              </div>
-              <Link
-                href="/blog"
-                className="hidden md:inline-block text-primary hover:underline font-medium text-sm"
-              >
-                View all articles &rarr;
-              </Link>
-            </motion.div>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {latestPosts.map((post, i) => (
-                <PostCard key={post._id} post={post} index={i} />
-              ))}
-            </div>
-            <div className="text-center mt-12">
-              <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+      {/* Topics */}
+      {!loading && categories.length > 0 && (
+        <section className="px-6 lg:px-10 py-14 bg-canvas-soft border-y border-line">
+          <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center gap-6 md:gap-10">
+            <p className="font-display text-2xl text-ink shrink-0">Browse by topic</p>
+            <div className="flex flex-wrap gap-2.5">
+              {categories.map((cat) => (
                 <Link
-                  href="/blog"
-                  className="inline-block bg-gradient-to-r from-primary to-primary-light px-8 py-3 rounded-full font-semibold hover:shadow-lg hover:shadow-primary/50 transition-all"
+                  key={cat}
+                  href={`/category/${encodeURIComponent(cat)}`}
+                  className="px-4 py-2 rounded-full text-sm font-medium bg-white border border-line text-ink/80 hover:bg-ink hover:text-white hover:border-ink transition-colors"
                 >
-                  See All Articles
+                  {cat}
                 </Link>
-              </motion.div>
+              ))}
             </div>
           </div>
         </section>
       )}
 
-      {/* Loading State */}
-      {loading && (
-        <section className="relative py-20 px-6">
-          <div className="flex justify-center">
-            <div className="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+      {/* Latest */}
+      {!loading && rest.length > 0 && (
+        <section className="px-6 lg:px-10 py-20">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex items-end justify-between mb-10 gap-6">
+              <div>
+                <p className="eyebrow">Latest</p>
+                <h2 className="mt-3 font-display text-4xl tracking-tight text-ink">Fresh from the blog</h2>
+              </div>
+              <Link href="/blog" className="hidden md:inline-flex btn-pill btn-ghost text-sm px-5 py-2.5">
+                All articles →
+              </Link>
+            </div>
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-14">
+              {rest.map((post, i) => (
+                <PostCard key={post._id} post={post} index={i} />
+              ))}
+            </div>
+            <div className="mt-14 md:hidden">
+              <Link href="/blog" className="btn-pill btn-ghost w-full">All articles →</Link>
+            </div>
           </div>
         </section>
       )}
 
-      {/* Newsletter / CTA */}
-      <section className="relative py-20 px-6">
-        <div className="container mx-auto max-w-3xl relative z-10">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="bg-gradient-to-br from-primary/20 to-primary-light/10 border border-primary/30 rounded-3xl p-10 md:p-14 text-center backdrop-blur-sm"
-          >
-            <h2 className="text-3xl md:text-4xl font-display font-bold mb-4">
-              Never Miss a Story
+      {!loading && !lead && (
+        <section className="px-6 lg:px-10 pb-24">
+          <div className="max-w-7xl mx-auto border-t border-line pt-16 text-center">
+            <p className="font-display text-2xl text-ink">New articles are on the way.</p>
+            <p className="mt-2 text-ink/60">Check back soon.</p>
+          </div>
+        </section>
+      )}
+
+      {/* App CTA */}
+      <section className="px-6 lg:px-10 pb-24">
+        <div className="max-w-7xl mx-auto rounded-[2rem] bg-ink text-white px-8 py-14 md:px-16 md:py-20 grid md:grid-cols-12 gap-8 items-center overflow-hidden relative">
+          <div className="md:col-span-8 relative">
+            <p className="eyebrow !text-white/50">The LookReal app</p>
+            <h2 className="mt-4 font-display text-[clamp(2rem,4vw,3.25rem)] leading-[1.05] tracking-tight">
+              Book trusted beauty pros <span className="serif-italic text-primary-light">near you.</span>
             </h2>
-            <p className="text-slate-300 mb-8 max-w-lg mx-auto">
-              Download the LookReal app to get personalized content, book services,
-              and shop from local vendors.
+            <p className="mt-4 text-white/60 max-w-lg">
+              Verified vendors, secure payments held until your service is done, and chat built in.
             </p>
-            <motion.a
-              href={`${process.env.NEXT_PUBLIC_MAIN_SITE_URL || 'https://lookreal.beauty'}/#download`}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="inline-block bg-gradient-to-r from-primary to-primary-light px-8 py-3.5 rounded-full font-semibold hover:shadow-lg hover:shadow-primary/50 transition-all"
-            >
+          </div>
+          <div className="md:col-span-4 md:text-right relative">
+            <a href={`${MAIN_SITE}/#download`} className="btn-pill btn-accent">
               Download LookReal
-            </motion.a>
-          </motion.div>
+            </a>
+          </div>
         </div>
       </section>
 
       <Footer />
     </main>
+  )
+}
+
+function HomeSkeleton() {
+  return (
+    <section className="px-6 lg:px-10 pb-20" aria-hidden>
+      <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-12 border-t border-line pt-12 animate-pulse">
+        <div className="lg:col-span-8">
+          <div className="aspect-[16/9] rounded-3xl bg-canvas-sand" />
+          <div className="mt-6 h-3 w-24 rounded bg-canvas-sand" />
+          <div className="mt-4 h-8 w-3/4 rounded bg-canvas-sand" />
+          <div className="mt-3 h-4 w-2/3 rounded bg-canvas-sand" />
+        </div>
+        <div className="lg:col-span-4 flex flex-col gap-10">
+          {[0, 1].map((i) => (
+            <div key={i}>
+              <div className="aspect-[16/10] rounded-2xl bg-canvas-sand" />
+              <div className="mt-4 h-5 w-5/6 rounded bg-canvas-sand" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
   )
 }

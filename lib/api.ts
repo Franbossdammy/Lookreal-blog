@@ -76,19 +76,27 @@ export async function fetchPosts(params: {
   if (params.search) searchParams.set('search', params.search)
   if (params.featured) searchParams.set('featured', 'true')
 
-  const res = await fetch(`${API_URL}/api/v1/blog?${searchParams}`)
-  const data: ApiResponse<BlogPost[]> = await res.json()
-
-  return {
-    posts: data.success ? data.data : [],
-    pagination: data.meta?.pagination || null,
+  try {
+    const res = await fetch(`${API_URL}/api/v1/blog?${searchParams}`)
+    const data: ApiResponse<BlogPost[]> = await res.json()
+    return {
+      posts: data.success ? data.data : [],
+      pagination: data.meta?.pagination || null,
+    }
+  } catch {
+    // Network or server error: show the empty state instead of spinning forever
+    return { posts: [], pagination: null }
   }
 }
 
 export async function fetchPostBySlug(slug: string): Promise<BlogPost | null> {
-  const res = await fetch(`${API_URL}/api/v1/blog/post/${slug}`)
-  const data = await res.json()
-  return data.success ? data.data.post : null
+  try {
+    const res = await fetch(`${API_URL}/api/v1/blog/post/${slug}`)
+    const data = await res.json()
+    return data.success ? data.data.post : null
+  } catch {
+    return null
+  }
 }
 
 export async function fetchCategories(): Promise<string[]> {
